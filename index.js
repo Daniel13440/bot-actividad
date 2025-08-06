@@ -1,38 +1,55 @@
-const { Client, GatewayIntentBits, Partials, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { Client, GatewayIntentBits, Partials, REST, Routes, SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 require('dotenv').config();
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  intents: [GatewayIntentBits.Guilds],
   partials: [Partials.Message, Partials.Channel, Partials.Reaction]
 });
 
 const VOTES_NEEDED = 10;
-const VOTE_ROLE_ID = '1399884228480733275'; // Cambia si usas otro rol
+const VOTE_ROLE_ID = '1399884228480733275'; // Cambialo si querés
+
+const commands = [
+  new SlashCommandBuilder()
+    .setName('apertura')
+    .setDescription('Inicia la votación para abrir el servidor'),
+].map(command => command.toJSON());
+
+const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
+
+(async () => {
+  try {
+    console.log('Registrando comandos slash...');
+    await rest.put(
+      Routes.applicationCommands(process.env.CLIENT_ID),
+      { body: commands }
+    );
+    console.log('Comandos registrados.');
+  } catch (error) {
+    console.error(error);
+  }
+})();
 
 let voteCount = 0;
+const usersVoted = new Set();
 
 client.once('ready', () => {
-  console.log(`✅ Bot conectado como ${client.user.tag}`);
+  console.log(`Bot conectado como ${client.user.tag}`);
 });
 
-client.on('messageCreate', async message => {
-  if (message.content === '!votacion') {
+client.on('interactionCreate', async interaction => {
+  if (!interaction.isChatInputCommand()) return;
+
+  if (interaction.commandName === 'apertura') {
     voteCount = 0;
+    usersVoted.clear();
 
     const embed = new EmbedBuilder()
       .setTitle('🔰 Votación de apertura 🔓')
       .setDescription(
-        `¿Quieres disfrutar una experiencia inolvidable dentro del rol?
-
-__**VOTA**__ ya para vivir una experiencia única en __**España District RP**__
-
-` +
-        `#️⃣ **Se necesitan mínimo ${VOTES_NEEDED} ✅ votos para poder abrir el servidor.**
-
-` +
-        `**Código:** \`udfaanag\`
-
-|| Ping <@&${VOTE_ROLE_ID}> ||`
+        `¿Quieres disfrutar una experiencia inolvidable dentro del rol?\n\n__**VOTA**__ ya para vivir una experiencia única en __**España District RP**__\n\n` +
+        `#️⃣ **Se necesitan mínimo ${VOTES_NEEDED} ✅ votos para poder abrir el servidor.**\n\n` +
+        `**Código:** \`udfaanag\`\n\n|| Ping <@&${VOTE_ROLE_ID}> ||`
       )
       .setColor(0x00AEFF);
 
@@ -43,14 +60,12 @@ __**VOTA**__ ya para vivir una experiencia única en __**España District RP**__
         .setStyle(ButtonStyle.Success)
     );
 
-    const voteMessage = await message.channel.send({ embeds: [embed], components: [row] });
+    const voteMessage = await interaction.reply({ embeds: [embed], components: [row], fetchReply: true });
 
     const collector = voteMessage.createMessageComponentCollector({
       filter: i => i.customId === 'votar',
-      time: 60 * 60 * 1000 // 1 hora
+      time: 60 * 60 * 1000,
     });
-
-    const usersVoted = new Set();
 
     collector.on('collect', async i => {
       if (usersVoted.has(i.user.id)) {
@@ -67,11 +82,8 @@ __**VOTA**__ ya para vivir una experiencia única en __**España District RP**__
         const openEmbed = new EmbedBuilder()
           .setTitle('🎉 En actividad 🔓')
           .setDescription(
-            `El servidor se encuentra __**abierto**__ para tod@s, entra ya y no te pierdas de esta gran experiencia.
-
-` +
-            `**Código:** \`udfaanag\`
-<@&${VOTE_ROLE_ID}>`
+            `El servidor se encuentra __**abierto**__ para tod@s, entra ya y no te pierdas de esta gran experiencia.\n\n` +
+            `**Código:** \`udfaanag\`\n<@&${VOTE_ROLE_ID}>`
           )
           .setColor(0x00FF00);
 
